@@ -9,8 +9,7 @@ import (
 
 func main() {
 	http.HandleFunc("/webhook", handleWebhook)
-	http.HandleFunc("/health", func(w http.ResponseWriter, r 
-*http.Request) {
+	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "ok")
 	})
 
@@ -19,7 +18,7 @@ func main() {
 		port = "8080"
 	}
 
-	log.Printf("🚀 Server running on :%s", port)
+	log.Printf("Server running on :%s", port)
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		log.Fatal(err)
 	}
