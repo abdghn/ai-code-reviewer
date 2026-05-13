@@ -56,8 +56,7 @@ func handleWebhook(w http.ResponseWriter, r *http.Request) {
 	if event.Action == "opened" || event.Action == "synchronize" {
 		go func() {
 			if err := processPR(event); err != nil {
-				log.Printf("❌ PR #%d error: %v", 
-event.Number, err)
+				log.Printf("PR #%d error: %v", event.Number, err)
 			}
 		}()
 	}
@@ -78,8 +77,7 @@ func verifySignature(body []byte, signature string) bool {
 }
 
 func processPR(event PREvent) error {
-	log.Printf("📋 Reviewing PR #%d: %s", event.Number, 
-event.PullRequest.Title)
+	log.Printf("Reviewing PR #%d: %s", event.Number, event.PullRequest.Title)
 
 	diff, err := fetchDiff(event.PullRequest.DiffURL)
 	if err != nil {
@@ -87,8 +85,7 @@ event.PullRequest.Title)
 	}
 
 	if len(diff) > 12000 {
-		diff = diff[:12000] + "\n\n... (diff truncated — too 
-large)"
+		diff = diff[:12000] + "\n\n... (diff truncated)"
 	}
 
 	review, err := getAIReview(event.PullRequest.Title, diff)
@@ -105,9 +102,11 @@ large)"
 }
 
 func fetchDiff(url string) (string, error) {
-	req, _ := http.NewRequest("GET", url, nil)
-	req.Header.Set("Authorization", "token 
-"+os.Getenv("GITHUB_TOKEN"))
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "token "+os.Getenv("GITHUB_TOKEN"))
 	req.Header.Set("Accept", "application/vnd.github.v3.diff")
 
 	resp, err := http.DefaultClient.Do(req)
@@ -116,19 +115,19 @@ func fetchDiff(url string) (string, error) {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	return string(body), err
+	b, err := io.ReadAll(resp.Body)
+	return string(b), err
 }
 
 func postComment(owner, repo string, prNum int, body string) error {
 	payload, _ := json.Marshal(map[string]string{"body": body})
-	url := 
-fmt.Sprintf("https://api.github.com/repos/%s/%s/issues/%d/comments",
-		owner, repo, prNum)
+	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/issues/%d/comments", owner, repo, prNum)
 
-	req, _ := http.NewRequest("POST", url, bytes.NewBuffer(payload))
-	req.Header.Set("Authorization", "token 
-"+os.Getenv("GITHUB_TOKEN"))
+	req, err := http.NewRequest("POST", url, bytes.NewBuffer(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "token "+os.Getenv("GITHUB_TOKEN"))
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 	req.Header.Set("Content-Type", "application/json")
 
@@ -143,6 +142,6 @@ fmt.Sprintf("https://api.github.com/repos/%s/%s/issues/%d/comments",
 		return fmt.Errorf("github %d: %s", resp.StatusCode, b)
 	}
 
-	log.Printf("✅ Review posted to PR #%d", prNum)
+	log.Printf("Review posted to PR #%d", prNum)
 	return nil
 }
